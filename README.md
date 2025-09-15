@@ -1,78 +1,131 @@
-# Car Ball Game - Step 1: Manual Car Control
+# Car Ball Game
 
-A Python-based car simulation project with realistic physics and manual keyboard control.
+A 2D car simulation game built with Python and matplotlib. Control a car to collect balls within a time limit!
 
-## Project Overview
+## Features
 
-This is the first step of a three-phase car simulation project:
-1. **Step 1**: Manual car control with realistic kinematics (current)
-2. **Step 2**: Environment with randomly spawning targets (balls)
-3. **Step 3**: AI agent training using Stable Baselines 3
+### Car Physics
+- Realistic car kinematics with position, heading, and velocity
+- Front-wheel steering with rear-wheel drive
+- Acceleration, braking, and friction simulation
+- Reverse gear functionality
+- Boundary collision detection
 
-## Features (Step 1)
-
-### Car Kinematics
-- Position: x, y coordinates
-- Heading angle: theta (in radians)
-- Velocity: v (units/second)
+### Game Mechanics
+- 30-second countdown timer
+- Score tracking system
+- Random ball spawning
+- Collision detection between car and ball
+- Real-time game state updates
 
 ### Controls
-- **W**: Accelerate
-- **S**: Brake
-- **A**: Turn left (up to 15° max steering)
-- **D**: Turn right (up to 15° max steering)
+- **↑** - Gas (forward) / Brake (reverse)
+- **↓** - Brake (forward) / Gas (reverse)
+- **←** - Turn left
+- **→** - Turn right
+- Hold **↓** when stopped to go in reverse
 
 ### Physics Parameters
-- Max Speed: 5 units/second
-- Acceleration: 0.2
-- Brake: 0.3
+- Max Speed: 20 units/second (both forward and reverse)
+- Acceleration: 2.0 (increased for faster acceleration)
+- Brake: 1.5 (increased for faster deceleration)
 - Friction: 0.05
-- Max Steering Angle: 15 degrees
+- Max Steering Angle: 16 degrees (increased for sharper turns)
+- Wheelbase: 3.0 units (front-wheel steering)
 
 ### Visualization
 - Real-time display using matplotlib
 - Black square represents the car
-- Blue arrow shows velocity direction
-- Arena boundaries: ±40 units in x and y
-- Live status display showing speed, position, and heading
+- Red circle represents the collectible ball
+- Arena boundaries (40x40 units)
+- Real-time score and timer display
 
-## Installation
+## How to Run
 
-1. Install dependencies:
+### Option 1: Quick Install (Recommended)
+1. **Download or clone the project**
+2. **Run the installer:**
+   ```bash
+   python install.py
+   ```
+3. **Follow the on-screen instructions**
+
+### Option 2: Manual Installation
+1. **Clone or download the project**
+2. **Create a virtual environment:**
+   ```bash
+   python3 -m venv venv
+   source venv/bin/activate  # On Windows: venv\Scripts\activate
+   ```
+3. **Install dependencies:**
+   ```bash
+   pip install -r requirements.txt
+   ```
+4. **Run the game:**
+   ```bash
+   python3 main.py
+   ```
+
+### Option 3: Install as Package
 ```bash
-pip install -r requirements.txt
+pip install -e .
+car-ball-game  # Run the game
 ```
 
-## Usage
+## Requirements
 
-Run the simulation:
-```bash
-python car_simulation.py
+- Python 3.7+
+- numpy >= 1.21.0
+- matplotlib >= 3.5.0
+
+## Project Structure
+
+```
+car_ball_game/
+├── main.py              # Main entry point
+├── car.py               # Car physics and kinematics
+├── game.py              # Game logic and state management
+├── visualization.py     # Matplotlib visualization and rendering
+├── __init__.py          # Package initialization
+├── requirements.txt     # Python dependencies
+└── README.md           # This file
 ```
 
-**Important**: Click on the matplotlib window to focus it for keyboard input, then use W/A/S/D keys to control the car.
+## Modular Architecture
 
-## Controls
+The project is now structured with clear separation of concerns:
 
-- **W**: Accelerate forward
-- **S**: Brake/reverse
-- **A**: Turn left (steering)
-- **D**: Turn right (steering)
+- **`car.py`**: Contains the `Car` class with all physics and kinematics logic
+- **`game.py`**: Contains the `Game` class with game state, scoring, and collision detection
+- **`visualization.py`**: Contains the `Visualizer` class with all matplotlib rendering logic
+- **`main.py`**: Entry point that initializes and runs the game
 
-You can combine keys (e.g., W+D to accelerate while turning right).
+This modular structure makes the code:
+- **More maintainable**: Each file has a single responsibility
+- **Easier to extend**: New features can be added to specific modules
+- **Better organized**: Clear separation between physics, game logic, and visualization
+- **More testable**: Individual components can be tested in isolation
 
-## Physics
+## Game Rules
 
-The simulation uses realistic car kinematics:
-- Acceleration and braking affect velocity
-- Friction gradually reduces velocity
-- Steering changes the heading angle
-- Position updates based on velocity and heading
-- Car is constrained within arena boundaries
+1. **Objective**: Collect as many red balls as possible in 30 seconds
+2. **Scoring**: Each ball collected = +1 point
+3. **Ball Respawn**: Ball immediately respawns at new random location when collected
+4. **End Condition**: Game ends when timer reaches 0
+5. **Controls**: Use arrow keys to drive the car
 
-## Next Steps
+## Future Enhancements
 
-This simulation will be extended in future steps to include:
-- Randomly spawning target balls
-- Collision detection
-- AI agent training with reinforcement learning
+This is Step 2 of a 3-step project:
+- ✅ **Step 1**: Manual car control with realistic physics
+- ✅ **Step 2**: Interactive game with ball collection (current)
+- 🔄 **Step 3**: AI agent training with Stable Baselines 3
+
+## Technical Details
+
+- **Physics Engine**: Custom kinematics simulation
+- **Collision Detection**: Distance-based circle collision
+- **Animation**: matplotlib FuncAnimation for real-time updates
+- **Input Handling**: matplotlib keyboard event system
+- **Platform Support**: Cross-platform (Windows, macOS, Linux)
+- **Architecture**: Modular design with separated concerns
