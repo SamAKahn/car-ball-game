@@ -29,7 +29,7 @@ class Visualizer:
         self.fig.canvas.mpl_connect('key_release_event', self.game.on_key_release)
         
         # Set title
-        self.fig.suptitle('Car Ball Game - Click to focus for keyboard input', fontsize=12)
+        self.fig.suptitle('Car Ball Game', fontsize=12)
     
     def setup_car_visualization(self):
         """Setup car body and wheel visualizations"""
@@ -157,7 +157,6 @@ class Visualizer:
         print("  ← - Turn left")
         print("  → - Turn right")
         print("  Hold ↓ when stopped to go in reverse")
-        print("Click on the window to focus for keyboard input")
         print("Close the window to exit")
         
         # Create animation
