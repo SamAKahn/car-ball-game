@@ -18,7 +18,7 @@ from car_ball_env import CarBallEnv
 class BallFocusedCarBallEnv(CarBallEnv):
     """Ball-focused environment where ball collection is ESSENTIAL for high scores."""
     
-    def __init__(self, render_mode=None, max_episode_steps=1800):
+    def __init__(self, render_mode=None, max_episode_steps=3600):  # 60 seconds at 60 FPS
         super().__init__(render_mode, max_episode_steps)
         
         # Track states for rewards
@@ -32,7 +32,7 @@ class BallFocusedCarBallEnv(CarBallEnv):
         self._total_steps = 0
         
     def _calculate_reward(self) -> float:
-        """Balanced reward structure focused on finding and collecting balls quickly."""
+        """Simplified reward structure focused on ball collection."""
         reward = 0.0
         
         # Current state
@@ -40,21 +40,13 @@ class BallFocusedCarBallEnv(CarBallEnv):
         car_theta = self.game.car.theta
         ball_x, ball_y = self.game.ball_x, self.game.ball_y
         distance_to_ball = np.sqrt((car_x - ball_x)**2 + (car_y - ball_y)**2)
-        speed = abs(self.game.car.v)  # Absolute speed
-        velocity_x = self.game.car.v * np.cos(car_theta)
-        velocity_y = self.game.car.v * np.sin(car_theta)
         
-        # Track movement and position history
+        # Track movement
         is_moving = False
-        movement = 0.0
-        distance_improvement = 0.0
-        
         if self._prev_car_pos is not None:
             movement = np.sqrt((car_x - self._prev_car_pos[0])**2 + 
                              (car_y - self._prev_car_pos[1])**2)
-            self._total_movement += movement
-            
-            if movement > 0.01:  # Actually moving
+            if movement > 0.01:
                 is_moving = True
                 self._steps_since_movement = 0
             else:
@@ -62,98 +54,206 @@ class BallFocusedCarBallEnv(CarBallEnv):
         
         # Track distance improvement
         if self._prev_distance is not None:
-            distance_improvement = self._prev_distance - distance_to_ball  # Positive = getting closer
+            distance_improvement = self._prev_distance - distance_to_ball
+        else:
+            distance_improvement = 0.0
         
         self._prev_car_pos = (car_x, car_y)
         self._prev_distance = distance_to_ball
         self._total_steps += 1
         
-        # 1. BALL COLLECTION REWARD (Primary objective - MASSIVE reward)
+        # 1. BALL COLLECTION REWARD (Primary objective)
         if self.game.score > self._prev_score:
-            # Time-based bonus for quick collection (using step count)
-            time_bonus = max(0, 1000.0 - (self._total_steps * 0.1))  # Bonus decreases over time
-            ball_reward = 10000.0 + time_bonus  # 10,000+ points for collecting
+            ball_reward = 10000.0  # MASSIVE reward for collection (restored to original)
             reward += ball_reward
-            print(f"🎯 BALL COLLECTED! Score: {self.game.score}, Reward: +{ball_reward}")
         self._prev_score = self.game.score
         
-        # 2. DISTANCE IMPROVEMENT REWARD (Reward for getting closer to ball)
-        if distance_improvement > 0:  # Getting closer to ball
-            # Reward proportional to how much closer we got
-            improvement_reward = distance_improvement * 50.0  # 50 points per unit closer
-            reward += improvement_reward
+        # 2. DISTANCE REWARD (Encourage getting closer to ball)
+        if distance_improvement > 0.1:  # Getting closer
+            reward += distance_improvement * 0.5  # Scaled down 10x from 5.0
+        elif distance_improvement < -0.1:  # Moving away
+            reward -= abs(distance_improvement) * 0.6  # Scaled down 10x from 6.0
         
-        # 3. DISTANCE REWARD (Only when close to ball - prevents circular spinning)
-        if distance_to_ball < 30.0:  # Reward when reasonably close
-            # Linear reward that increases as distance decreases
-            distance_reward = 15.0 * (30.0 - distance_to_ball) / 30.0  # 0-15 points
-            reward += distance_reward
+        # 3. BALL DISTANCE REWARD (Reward for being close to ball)
+        if distance_to_ball > 0:
+            ball_distance_reward = 0.1 / distance_to_ball  # Simple 1/distance reward (scaled down 10x)
+            reward += ball_distance_reward
         
-        # 4. HEADING BONUS (Only when close and pointing toward ball)
-        if distance_to_ball < 20.0 and distance_to_ball > 1.0:  # Only when close
+        # 4. MOVEMENT REWARD (Encourage movement toward ball)
+        if is_moving and distance_to_ball > 1.0:
+            ball_direction = np.arctan2(ball_y - car_y, ball_x - car_x)
+            velocity_toward_ball = (self.game.car.v * np.cos(car_theta) * np.cos(ball_direction) + 
+                                  self.game.car.v * np.sin(car_theta) * np.sin(ball_direction))
+            
+            if velocity_toward_ball > 0:  # Moving toward ball
+                reward += velocity_toward_ball * 0.2  # Scaled down 10x from 2.0
+            else:  # Moving away from ball
+                reward -= abs(velocity_toward_ball) * 0.1  # Scaled down 10x from 1.0
+        
+        # 5. STATIONARY PENALTY (Encourage activity)
+        if not is_moving:
+            reward -= 0.01 + (self._steps_since_movement * 0.001)  # Scaled down 10x
+        
+        # 6. OUT OF BOUNDS PENALTY
+        if abs(car_x) > self.arena_size or abs(car_y) > self.arena_size:
+            reward -= 10.0  # Scaled down 10x from 100.0
+        
+        # Additional comprehensive reward system
+        # Calculate wall distances for more sophisticated rewards
+        wall_distances = {
+            'left': self.arena_size - car_x,
+            'right': self.arena_size + car_x,
+            'top': self.arena_size - car_y,
+            'bottom': self.arena_size + car_y
+        }
+        
+        # Track wall improvements
+        wall_improvements = {}
+        for wall_name, wall_distance in wall_distances.items():
+            prev_wall_key = f'_prev_{wall_name}_wall_distance'
+            if hasattr(self, prev_wall_key) and getattr(self, prev_wall_key) is not None:
+                prev_distance = getattr(self, prev_wall_key)
+                wall_improvements[wall_name] = prev_distance - wall_distance  # Positive = getting closer
+            else:
+                wall_improvements[wall_name] = 0.0
+            setattr(self, prev_wall_key, wall_distance)
+        
+        # 7. BALL DISTANCE REWARD (Smooth incentive for being close to ball)
+        if distance_to_ball > 0:  # Avoid division by zero
+            # Use exponential decay instead of 1/distance to avoid dramatic jumps
+            ball_distance_reward = 0.032 * np.exp(-distance_to_ball / 10.0)  # Scaled down 10x
+            reward += ball_distance_reward
+        
+        # 8. WALL DISTANCE PENALTIES (Secondary - much smaller penalties)
+        for wall_name, wall_distance in wall_distances.items():
+            if wall_distance > 0:  # Avoid division by zero
+                # Small penalty for being close to walls (smooth exponential)
+                wall_penalty = 0.025 * np.exp(-wall_distance / 5.0)  # Scaled down 10x
+                reward -= wall_penalty
+                
+                # WALL ESCAPE REWARD (Reward for moving away from walls when very close)
+                if wall_distance < 3.0:  # Very close to wall (within 3 units)
+                    wall_improvement = wall_improvements[wall_name]
+                    if wall_improvement < -0.05:  # Moving away from this wall
+                        escape_reward = abs(wall_improvement) * 0.0375  # Scaled down 10x
+                        reward += escape_reward
+        
+        # 9. VELOCITY TOWARD BALL (Small bonus for moving toward ball)
+        if distance_to_ball > 1.0:  # When not too close to ball
+            ball_direction = np.arctan2(ball_y - car_y, ball_x - car_x)
+            velocity_x = self.game.car.v * np.cos(car_theta)
+            velocity_y = self.game.car.v * np.sin(car_theta)
+            velocity_toward_ball = (velocity_x * np.cos(ball_direction) + 
+                                  velocity_y * np.sin(ball_direction))
+            
+            if velocity_toward_ball > 0:  # Moving toward ball
+                toward_bonus = velocity_toward_ball * 0.008  # Scaled down 10x
+                reward += toward_bonus
+            elif velocity_toward_ball < 0:  # Moving away from ball
+                away_penalty = abs(velocity_toward_ball) * 0.03  # Scaled down 10x
+                reward -= away_penalty
+        
+        # 10. ORIENTATION REWARD/PENALTY
+        if distance_to_ball > 1.0:  # When not too close to ball
             ball_direction = np.arctan2(ball_y - car_y, ball_x - car_x)
             heading_diff = abs(car_theta - ball_direction)
             # Normalize to [0, π]
             heading_diff = min(heading_diff, 2 * np.pi - heading_diff)
             
-            # Reward for pointing toward ball (only when close)
-            heading_alignment = 1.0 - (heading_diff / np.pi)
-            heading_bonus = heading_alignment * 8.0  # 0-8 points
-            reward += heading_bonus
+            if heading_diff < np.pi / 3:  # Within 60 degrees
+                orientation_alignment = 1.0 - (heading_diff / (np.pi / 3))
+                orientation_reward = orientation_alignment * 0.018  # Scaled down 10x
+                reward += orientation_reward
+            elif heading_diff > 2 * np.pi / 3:  # Beyond 120 degrees
+                orientation_misalignment = (heading_diff - 2 * np.pi / 3) / (np.pi / 3)
+                orientation_penalty = orientation_misalignment * 0.003  # Scaled down 10x
+                reward -= orientation_penalty
         
-        # 5. VELOCITY TOWARD BALL BONUS (Only when close to ball)
-        if distance_to_ball < 30.0 and distance_to_ball > 1.0:  # Only when reasonably close
-            # Calculate velocity component toward ball
-            ball_direction = np.arctan2(ball_y - car_y, ball_x - car_x)
-            velocity_toward_ball = (velocity_x * np.cos(ball_direction) + 
-                                  velocity_y * np.sin(ball_direction))
-            
-            if velocity_toward_ball > 0:  # Moving toward ball
-                # Reward proportional to speed toward ball
-                toward_bonus = velocity_toward_ball * 8.0  # Up to 8 points
-                reward += toward_bonus
-        
-        # 6. MINIMAL MOVEMENT REWARD (Prevent circular spinning)
+        # 11. MOVEMENT AND SPEED REWARDS
         if is_moving:
-            # Small reward for movement (not exploration)
-            movement_reward = 2.0  # Small reward for movement
-            reward += movement_reward
+            if distance_to_ball > 1.0:  # When not too close to ball
+                ball_direction = np.arctan2(ball_y - car_y, ball_x - car_x)
+                velocity_x = self.game.car.v * np.cos(car_theta)
+                velocity_y = self.game.car.v * np.sin(car_theta)
+                velocity_toward_ball = (velocity_x * np.cos(ball_direction) + 
+                                      velocity_y * np.sin(ball_direction))
+                
+                if velocity_toward_ball > 0:  # Moving toward ball
+                    movement_reward = 0.00016  # Scaled down 10x
+                    reward += movement_reward
+                    speed_bonus = abs(self.game.car.v) * 0.00002  # Scaled down 10x
+                    reward += speed_bonus
+                else:
+                    away_penalty = abs(velocity_toward_ball) * 0.006  # Scaled down 10x
+                    reward -= away_penalty
         else:
-            # Penalty for being stationary
-            stationary_penalty = 1.0 + (self._steps_since_movement * 0.1)  # Escalating penalty
-            reward -= min(stationary_penalty, 8.0)  # Cap at 8 points
+            # Stationary penalty
+            stationary_penalty = 0.0015 + (self._steps_since_movement * 0.0003)  # Scaled down 10x
+            reward -= min(stationary_penalty, 0.0045)  # Scaled down 10x
         
-        # 7. ANTI-STUCK MECHANISM (Reward for reversing when near walls)
-        wall_threshold = 20.0  # Distance from wall to consider "stuck"
+        # 12. ANTI-STUCK MECHANISM
+        wall_threshold = 20.0
         near_wall = (abs(car_x) > self.arena_size - wall_threshold or 
                     abs(car_y) > self.arena_size - wall_threshold)
         
-        # Check if car is stuck (not moving for several steps near wall)
         is_stuck = near_wall and self._steps_since_movement > 10
         
-        if is_stuck and self.game.car.v < -0.1:  # Reversing when stuck near wall
-            reverse_reward = 25.0  # Higher reward for getting unstuck
+        if is_stuck:
+            stuck_penalty = 1.0  # Scaled down 10x
+            reward -= stuck_penalty
+        
+        if near_wall and is_moving:
+            center_distance = np.sqrt(car_x**2 + car_y**2)
+            if hasattr(self, '_prev_center_distance') and center_distance > self._prev_center_distance:
+                wall_escape_reward = 0.5  # Scaled down 10x
+                reward += wall_escape_reward
+            self._prev_center_distance = center_distance
+        
+        # Reverse rewards
+        if is_stuck and self.game.car.v < -0.1:
+            reverse_reward = 5.0  # Scaled down 10x
             reward += reverse_reward
-            print(f"🔄 REVERSING OUT OF WALL! Reward: +{reverse_reward}")
-        elif near_wall and self.game.car.v < -0.05:  # General reverse near wall
-            reverse_reward = 10.0  # Smaller reward for reversing near wall
+        elif near_wall and self.game.car.v < -0.05:
+            reverse_reward = 2.5  # Scaled down 10x
+            reward += reverse_reward
+        elif self.game.car.v < -0.1:
+            reverse_reward = 0.5  # Scaled down 10x
             reward += reverse_reward
         
-        # 8. CONTROL PENALTY (Penalty for excessive control inputs)
+        # 13. CONTROL PENALTY
         acceleration_input = abs(self.game.car.acceleration_input)
         steering_input = abs(self.game.car.steering_input)
         brake_input = self.game.car.brake_input
         
-        control_penalty = (acceleration_input + steering_input + brake_input) * 0.15
+        control_penalty = (acceleration_input + steering_input + brake_input) * 0.0015  # Scaled down 10x
         reward -= control_penalty
         
-        # 9. TIME PENALTY (Encourage efficiency)
-        time_penalty = 0.05  # Smaller penalty per step
-        reward -= time_penalty
+        # 14. CIRCLING PENALTY
+        if is_moving and distance_to_ball > 5.0:
+            if not hasattr(self, '_cumulative_turn_angle'):
+                self._cumulative_turn_angle = 0.0
+                self._last_heading = car_theta
+            
+            heading_change = car_theta - self._last_heading
+            while heading_change > np.pi:
+                heading_change -= 2 * np.pi
+            while heading_change < -np.pi:
+                heading_change += 2 * np.pi
+            
+            self._cumulative_turn_angle += abs(heading_change)
+            
+            if abs(heading_change) < 0.01 or distance_improvement > 0.1:
+                self._cumulative_turn_angle = 0.0
+            
+            if self._cumulative_turn_angle > 5.24:  # 300 degrees
+                circling_penalty = (self._cumulative_turn_angle - 5.24) * 1.0  # Scaled down 10x
+                reward -= circling_penalty
+            
+            self._last_heading = car_theta
         
-        # 10. BOUNDARY PENALTY (Stay in arena)
-        if abs(car_x) > self.arena_size or abs(car_y) > self.arena_size:
-            reward -= 300.0  # Strong penalty for going out of bounds
+        # 15. TIME PENALTY
+        time_penalty = 0.0005  # Scaled down 10x
+        reward -= time_penalty
         
         return reward
 
@@ -162,7 +262,7 @@ def create_training_environment(render_mode=None, n_envs=4, reward_type="ball_fo
     """Create training environment with specified reward type."""
     def make_env():
         if reward_type == "ball_focused":
-            env = BallFocusedCarBallEnv(render_mode=render_mode, max_episode_steps=1800)
+            env = BallFocusedCarBallEnv(render_mode=render_mode, max_episode_steps=3600)  # 60 seconds at 60 FPS
         else:
             env = CarBallEnv(render_mode=render_mode, max_episode_steps=18000)
         env = Monitor(env)
@@ -179,31 +279,29 @@ def create_training_environment(render_mode=None, n_envs=4, reward_type="ball_fo
 def create_evaluation_environment(render_mode="human", reward_type="ball_focused"):
     """Create evaluation environment."""
     if reward_type == "ball_focused":
-        env = BallFocusedCarBallEnv(render_mode=render_mode, max_episode_steps=1800)
+        env = BallFocusedCarBallEnv(render_mode=render_mode, max_episode_steps=3600)  # 60 seconds at 60 FPS
     else:
         env = CarBallEnv(render_mode=render_mode, max_episode_steps=18000)
     return env
 
 
 def train_agent(total_timesteps=200000, n_envs=4, reward_type="ball_focused", save_path="models/"):
-    """Train PPO agent with specified reward type."""
+    """Train SAC agent with specified reward type."""
     print(f"🚀 AI TRAINING - {reward_type.upper().replace('_', ' ')} MODE")
     print("=" * 60)
     
     if reward_type == "ball_focused":
         print("Reward structure:")
-        print("🎯 IMPROVED REWARD STRUCTURE:")
-        print("✅ Ball collection: +10,000 + time_bonus (MASSIVE reward, bonus for quick collection)")
-        print("✅ Distance improvement: +50 × distance_closer (REWARD for getting closer to ball)")
-        print("✅ Distance reward: +15 × (30-distance)/30 (when <30 units)")
-        print("✅ Heading bonus: +8 × alignment (when <20 units, pointing toward ball)")
-        print("✅ Velocity toward ball: +8 × velocity_component (when <30 units)")
-        print("✅ Anti-stuck: +25 points (reversing when stuck near walls)")
-        print("✅ Movement: +2.0 points (small reward for movement)")
-        print("❌ Stationary penalty: -1 to -8 points (escalating for being stuck)")
-        print("❌ Control penalty: -0.15 × (accel + steering + brake)")
-        print("❌ Time penalty: -0.05 points per step")
-        print("❌ Out of bounds: -300 points (strong penalty)")
+        print("🎯 BALANCED REWARD STRUCTURE:")
+        print("✅ Ball collection: +10,000 (MASSIVE reward for collecting ball - RESTORED)")
+        print("✅ Distance improvement: +0.5 × improvement (reward for getting closer)")
+        print("❌ Distance worsening: -0.6 × worsening (penalty for moving away)")
+        print("✅ Ball distance: +0.1/distance (reward for being close to ball)")
+        print("✅ Movement toward ball: +0.2 × velocity_toward (reward for moving toward ball)")
+        print("✅ Speed bonus: +0.00002 × speed (small reward for speed when moving toward ball)")
+        print("❌ Movement away from ball: -0.03 × velocity_away (penalty for moving away)")
+        print("❌ Stationary penalty: -0.01 to -0.01+0.001×steps (penalty for not moving)")
+        print("❌ Out of bounds: -10 (penalty for leaving arena)")
         print("")
         print("🎯 GOAL: Learn to approach balls and reverse out of walls!")
     else:
@@ -311,6 +409,11 @@ def evaluate_model(model_path, n_episodes=10, render=True, reward_type="ball_foc
         prev_pos = None
         
         while True:
+            # Check if window was closed (game_over set by close event handler)
+            if hasattr(env, 'game') and env.game.game_over:
+                print("\n🛑 Window closed - Episode ended")
+                break
+                
             action, _ = model.predict(obs, deterministic=True)
             obs, reward, terminated, truncated, info = env.step(action)
             
@@ -403,7 +506,7 @@ def continue_training(model_path, additional_timesteps=50000, n_envs=4, reward_t
     except AssertionError:
         # If n_envs don't match, reload the model with the new environment
         print("Adjusting environment for model...")
-        model = PPO.load(model_path, env=env)
+        model = SAC.load(model_path, env=env)
     
     # Setup callbacks
     threshold = 2000.0 if reward_type == "ball_focused" else 200.0

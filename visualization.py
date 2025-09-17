@@ -165,6 +165,13 @@ class Visualizer:
             cache_frame_data=False
         )
         
+        # Add close event handler
+        def on_close(event):
+            self.game.game_over = True
+            print("\n🛑 Window closed - Game ended")
+        
+        self.fig.canvas.mpl_connect('close_event', on_close)
+        
         # Try to focus the window (may not work on all platforms)
         try:
             self.fig.canvas.manager.window.raise_()

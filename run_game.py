@@ -80,6 +80,11 @@ def run_ai_mode(model_path=None, n_episodes=5, render=True, keep_open=False):
         # Simple approach - no event handlers during episode
         
         while True:
+            # Check if window was closed (game_over set by close event handler)
+            if hasattr(env, 'game') and env.game.game_over:
+                print("\n🛑 Window closed - Episode ended")
+                break
+                
             action, _ = model.predict(obs, deterministic=False)
             obs, reward, terminated, truncated, info = env.step(action)
             

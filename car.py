@@ -11,11 +11,11 @@ class Car:
         self.omega = 0.0  # Angular velocity
         
         # Physics parameters
-        self.max_speed = 20.0
-        self.acceleration = 2
-        self.brake = 1.5
+        self.max_speed = 25.0  # Increased from 20 to 25 to take advantage of faster acceleration
+        self.acceleration = 4  # Increased from 2 to 4 for faster acceleration
+        self.brake = 3.0  # Increased from 1.5 to 3.0 for faster braking (2x stronger)
         self.friction = 0.05
-        self.max_steering_angle = np.radians(16)  # Increased from 8 to 16 degrees for sharper turns
+        self.max_steering_angle = np.radians(20)  # Increased from 16 to 20 degrees for even sharper turns
         
         # Arena boundaries
         self.arena_size = 40

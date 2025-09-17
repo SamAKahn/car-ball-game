@@ -2,17 +2,28 @@
 
 A 2D car simulation game with AI training capabilities using Stable Baselines3 and reinforcement learning.
 
+## ⚡ Recent Improvements
+
+- **Enhanced Acceleration**: Car now accelerates 2x faster (4x vs 2x) for more responsive gameplay
+- **Faster Braking**: Braking speed doubled (1.5 → 3.0) for better control
+- **Higher Top Speed**: Increased maximum speed from 20 to 25 for faster movement
+- **Improved Steering**: Maximum steering angle increased (16° → 20°) for sharper turns
+- **Larger Ball**: Ball size doubled (radius 0.5 → 1.0) for easier collection
+- **Window Close Handling**: Game now properly exits when you close the window
+- **Balanced Rewards**: Most rewards scaled down 10x, ball collection restored to 10,000 for optimal learning
+- **AI Window Close**: AI mode now properly exits when you close the window
+
 ## 🎮 Game Modes
 
 ### Manual Mode
 Play the game with keyboard controls:
 ```bash
-python run_game.py --mode manual
+source venv/bin/activate && python run_game.py --mode manual
 ```
 
 **Controls:**
-- ↑ - Accelerate
-- ↓ - Brake  
+- ↑ - Accelerate forward
+- ↓ - Brake/Reverse
 - ← - Turn left
 - → - Turn right
 - ESC - Quit
@@ -20,49 +31,55 @@ python run_game.py --mode manual
 ### AI Mode
 Watch a trained AI agent play:
 ```bash
-python run_game.py --mode ai --episodes 5
+source venv/bin/activate && python run_game.py --mode ai --episodes 5
 ```
 
 **Options:**
-- `--keep_open` - Keep window open after episode ends
 - `--episodes N` - Number of episodes to run
+- `--model_path PATH` - Specify which model to use
+- `--no_render` - Disable visualization (faster)
+- `--keep_open` - Keep window open after episode ends
 
 ## 🤖 AI Training
 
 ### Quick Start
 ```bash
 # Train a new AI agent
-python train_ai.py --mode new --timesteps 200000
+source venv/bin/activate && python train_ai.py --mode new --timesteps 200000
 
 # Continue training from existing model
-python train_ai.py --mode continue --timesteps 100000
+source venv/bin/activate && python train_ai.py --mode continue --timesteps 100000
 
 # Evaluate a trained model
-python train_ai.py --mode eval --episodes 10
+source venv/bin/activate && python train_ai.py --mode eval --n_episodes 10
 ```
 
-### Movement-Required Reward System
+### Balanced Positive Reward System
 
-**Key Feature: NO POSITIVE REWARDS WHEN STATIONARY!**
+**Key Feature: ENCOURAGING REWARDS WITH BALL COLLECTION PRIORITY!**
 
 **Ball-Focused Rewards (Current):**
-- ✅ Ball collection: +1000 × (1 + score) points (MASSIVE REWARD - PRIMARY OBJECTIVE)
-- ✅ X-distance reward: 25 × exp(-x_distance/20) (ONLY when moving, 0-25 points)
-- ✅ Y-distance reward: 25 × exp(-y_distance/20) (ONLY when moving, 0-25 points)
-- ✅ X-improvement: +2.5 × x_improvement × exp(min(x_improvement,2)) (ONLY when moving)
-- ✅ Y-improvement: +2.5 × y_improvement × exp(min(y_improvement,2)) (ONLY when moving)
-- ✅ Acceleration reward: +1 × acceleration_input (ONLY when getting closer to ball)
-- ✅ Braking reward: +0.8 × brake_input (ONLY when getting closer to ball)
-- ✅ Getting unstuck: +1.5 points (reversing when stuck at walls)
-- ❌ X/Y getting farther: -1 × loss × exp(min(loss,2)) (ONLY when moving)
-- ❌ Stationary penalty: -2.0 - 0.1 × steps (strong increasing penalty)
-- ❌ Out of bounds: -5 points
+- ✅ Ball collection: +10,000 + time_bonus (MASSIVE REWARD - PRIMARY OBJECTIVE)
+- ✅ Ball distance: +0.75/distance (small reward for being close to ball)
+- ✅ Wall distance: -0.25/distance (very small penalty for being close to walls)
+- ✅ Wall escape: +0.375 × distance_moved_away (when <3 units from wall)
+- ✅ Velocity toward ball: +0.225 × velocity_component (bonus for moving toward ball)
+- ❌ Velocity away from ball: -0.25 × velocity_component (penalty for moving away)
+- ✅ Orientation: +0.15 × alignment (reward for pointing toward ball, <60°)
+- ❌ Poor orientation: -0.025 × misalignment (penalty for pointing away, >120°)
+- ✅ Speed bonus: +0.0375 × speed (when moving toward ball)
+- ✅ Anti-stuck: +25 points (reversing when stuck near walls)
+- ✅ Movement: +0.0375 points (reward for any movement)
+- ❌ Stationary penalty: -0.1 to -0.25 points (penalty for not moving)
+- ❌ Control penalty: -0.15 × (accel + steering + brake)
+- ❌ Time penalty: -0.05 points per step
+- ❌ Out of bounds: -300 points (strong penalty)
 
 **Why This Works:**
-- AI must move to get positive rewards
-- Exponential distance rewards encourage getting closer
-- Strong penalties prevent stationary behavior
-- Ball collection remains the ultimate goal
+- Ball collection is overwhelmingly the primary objective
+- All other rewards are scaled proportionally and encouraging
+- AI gets positive feedback for good behaviors
+- Balanced learning without any single reward dominating
 
 ### Training Parameters
 
@@ -123,7 +140,7 @@ pip install -r requirements.txt
 
 2. **Run the game:**
 ```bash
-python run_game.py --mode manual
+source venv/bin/activate && python run_game.py --mode manual
 ```
 
 ## 🔧 Troubleshooting
@@ -143,10 +160,10 @@ pip install tensorboard
 ### Model Not Found?
 ```bash
 # Train a new model
-python train_ai.py --mode new --timesteps 50000
+source venv/bin/activate && python train_ai.py --mode new --timesteps 50000
 
 # Continue training existing model
-python train_ai.py --mode continue --timesteps 100000
+source venv/bin/activate && python train_ai.py --mode continue --timesteps 100000
 ```
 
 ## 📈 Training Tips
@@ -169,22 +186,25 @@ When your AI is working well, you should see:
 
 ```bash
 # Play manually
-python run_game.py --mode manual
+source venv/bin/activate && python run_game.py --mode manual
 
 # Watch AI play
-python run_game.py --mode ai --episodes 3
+source venv/bin/activate && python run_game.py --mode ai --episodes 5
+
+# Watch AI with specific model
+source venv/bin/activate && python run_game.py --mode ai --episodes 5 --model_path models/ball_focused_model.zip
 
 # Train new AI
-python train_ai.py --mode new --timesteps 50000
+source venv/bin/activate && python train_ai.py --mode new --timesteps 50000
 
 # Continue training
-python train_ai.py --mode continue --timesteps 100000
+source venv/bin/activate && python train_ai.py --mode continue --timesteps 100000
 
 # Evaluate AI
-python train_ai.py --mode eval --episodes 5
+source venv/bin/activate && python train_ai.py --mode eval --n_episodes 5
 
 # Monitor training
-tensorboard --logdir=./tensorboard_logs/ --port=6006
+source venv/bin/activate && tensorboard --logdir=./tensorboard_logs/ --port=6006
 ```
 
 Happy training! 🚗⚽🤖

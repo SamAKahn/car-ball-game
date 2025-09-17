@@ -62,16 +62,18 @@ class CarBallEnv(gym.Env):
         #  wall_distances, time_remaining, prev_distance, prev_velocity]
         self.observation_space = spaces.Box(
             low=np.array([-1.0, -1.0, -1.0, -1.0, -1.0, -1.0, 0.0, -1.0,
-                         -1.0, -1.0, -1.0, -1.0, 0.0, 0.0, 0.0, -1.0]),
+                         -1.0, -1.0, -1.0, -1.0, 0.0, 0.0, 0.0, -1.0], dtype=np.float32),
             high=np.array([1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0,
-                          1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]),
+                          1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], dtype=np.float32),
             dtype=np.float32
         )
         
         # Define action space (3D vector: [steering, acceleration, brake])
+        # acceleration: -1 to 1 (negative = reverse, positive = forward)
+        # brake: 0 to 1 (braking force)
         self.action_space = spaces.Box(
-            low=np.array([-1.0, 0.0, 0.0]),
-            high=np.array([1.0, 1.0, 1.0]),
+            low=np.array([-1.0, -1.0, 0.0], dtype=np.float32),
+            high=np.array([1.0, 1.0, 1.0], dtype=np.float32),
             dtype=np.float32
         )
         
@@ -190,7 +192,7 @@ class CarBallEnv(gym.Env):
     def _denormalize_action(self, action: np.ndarray) -> Tuple[float, float, float]:
         """Convert normalized action to game controls."""
         steering = action[0] * 16.0  # Map [-1, 1] to [-16, 16] degrees
-        acceleration = action[1] * 2.0  # Map [0, 1] to [0, 2] m/s²
+        acceleration = action[1] * 2.0  # Map [-1, 1] to [-2, 2] m/s² (negative = reverse)
         brake = action[2] * 1.5  # Map [0, 1] to [0, 1.5] m/s²
         
         return steering, acceleration, brake
@@ -360,6 +362,13 @@ class CarBallEnv(gym.Env):
             plt.title('Car Ball Game - AI Training')
             plt.ion()
             plt.show(block=False)
+            
+            # Add close event handler
+            def on_close(event):
+                self.game.game_over = True
+                print("\n🛑 Window closed - Game ended")
+            
+            self.fig.canvas.mpl_connect('close_event', on_close)
             plt.pause(0.01)  # Brief pause for initialization
         
         # Update car position and rotation

@@ -15,7 +15,7 @@ class Game:
         self.game_started = False
         
         # Ball properties
-        self.ball_radius = 0.5
+        self.ball_radius = 1.0  # Doubled from 0.5 to 1.0
         self.ball_x = 0
         self.ball_y = 0
         self.spawn_ball()
