@@ -1,131 +1,190 @@
-# Car Ball Game
+# Car Ball Game - AI Training Project
 
-A 2D car simulation game built with Python and matplotlib. Control a car to collect balls within a time limit!
+A 2D car simulation game with AI training capabilities using Stable Baselines3 and reinforcement learning.
 
-## Features
+## 🎮 Game Modes
 
-### Car Physics
-- Realistic car kinematics with position, heading, and velocity
-- Front-wheel steering with rear-wheel drive
-- Acceleration, braking, and friction simulation
-- Reverse gear functionality
-- Boundary collision detection
-
-### Game Mechanics
-- 30-second countdown timer
-- Score tracking system
-- Random ball spawning
-- Collision detection between car and ball
-- Real-time game state updates
-
-### Controls
-- **↑** - Gas (forward) / Brake (reverse)
-- **↓** - Brake (forward) / Gas (reverse)
-- **←** - Turn left
-- **→** - Turn right
-- Hold **↓** when stopped to go in reverse
-
-### Physics Parameters
-- Max Speed: 20 units/second (both forward and reverse)
-- Acceleration: 2.0 (increased for faster acceleration)
-- Brake: 1.5 (increased for faster deceleration)
-- Friction: 0.05
-- Max Steering Angle: 16 degrees (increased for sharper turns)
-- Wheelbase: 3.0 units (front-wheel steering)
-
-### Visualization
-- Real-time display using matplotlib
-- Black square represents the car
-- Red circle represents the collectible ball
-- Arena boundaries (40x40 units)
-- Real-time score and timer display
-
-## How to Run
-
-### Option 1: Quick Install (Recommended)
-1. **Download or clone the project**
-2. **Run the installer:**
-   ```bash
-   python install.py
-   ```
-3. **Follow the on-screen instructions**
-
-### Option 2: Manual Installation
-1. **Clone or download the project**
-2. **Create a virtual environment:**
-   ```bash
-   python3 -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
-   ```
-3. **Install dependencies:**
-   ```bash
-   pip install -r requirements.txt
-   ```
-4. **Run the game:**
-   ```bash
-   python3 main.py
-   ```
-
-### Option 3: Install as Package
+### Manual Mode
+Play the game with keyboard controls:
 ```bash
-pip install -e .
-car-ball-game  # Run the game
+python run_game.py --mode manual
 ```
 
-## Requirements
+**Controls:**
+- ↑ - Accelerate
+- ↓ - Brake  
+- ← - Turn left
+- → - Turn right
+- ESC - Quit
 
-- Python 3.7+
-- numpy >= 1.21.0
-- matplotlib >= 3.5.0
+### AI Mode
+Watch a trained AI agent play:
+```bash
+python run_game.py --mode ai --episodes 5
+```
 
-## Project Structure
+**Options:**
+- `--keep_open` - Keep window open after episode ends
+- `--episodes N` - Number of episodes to run
+
+## 🤖 AI Training
+
+### Quick Start
+```bash
+# Train a new AI agent
+python train_ai.py --mode new --timesteps 200000
+
+# Continue training from existing model
+python train_ai.py --mode continue --timesteps 100000
+
+# Evaluate a trained model
+python train_ai.py --mode eval --episodes 10
+```
+
+### Movement-Required Reward System
+
+**Key Feature: NO POSITIVE REWARDS WHEN STATIONARY!**
+
+**Ball-Focused Rewards (Current):**
+- ✅ Ball collection: +1000 × (1 + score) points (MASSIVE REWARD - PRIMARY OBJECTIVE)
+- ✅ X-distance reward: 25 × exp(-x_distance/20) (ONLY when moving, 0-25 points)
+- ✅ Y-distance reward: 25 × exp(-y_distance/20) (ONLY when moving, 0-25 points)
+- ✅ X-improvement: +2.5 × x_improvement × exp(min(x_improvement,2)) (ONLY when moving)
+- ✅ Y-improvement: +2.5 × y_improvement × exp(min(y_improvement,2)) (ONLY when moving)
+- ✅ Acceleration reward: +1 × acceleration_input (ONLY when getting closer to ball)
+- ✅ Braking reward: +0.8 × brake_input (ONLY when getting closer to ball)
+- ✅ Getting unstuck: +1.5 points (reversing when stuck at walls)
+- ❌ X/Y getting farther: -1 × loss × exp(min(loss,2)) (ONLY when moving)
+- ❌ Stationary penalty: -2.0 - 0.1 × steps (strong increasing penalty)
+- ❌ Out of bounds: -5 points
+
+**Why This Works:**
+- AI must move to get positive rewards
+- Exponential distance rewards encourage getting closer
+- Strong penalties prevent stationary behavior
+- Ball collection remains the ultimate goal
+
+### Training Parameters
+
+- **Timesteps**: 200,000+ recommended
+- **Parallel Environments**: 4-8 recommended
+- **Learning Rate**: 1e-3
+- **Entropy Coefficient**: 0.3 (encourages exploration)
+
+## 📊 Monitoring Training
+
+### TensorBoard
+Monitor training progress:
+```bash
+# Start TensorBoard
+source venv/bin/activate
+tensorboard --logdir=./tensorboard_logs/ --port=6006
+
+# Open browser to: http://localhost:6006
+```
+
+**Key Metrics to Watch:**
+- `rollout/ep_rew_mean` - Average episode reward
+- `rollout/ep_len_mean` - Average episode length
+- `train/entropy_loss` - Exploration level
+- `train/explained_variance` - How well AI understands environment
+
+## 🎯 Success Criteria
+
+- **Ball Collection Rate**: >50% is good, >70% is excellent
+- **Average Reward**: Should increase over time
+- **Closest Distance**: Should decrease (getting closer to balls)
+
+## 📁 Project Structure
 
 ```
 car_ball_game/
-├── main.py              # Main entry point
-├── car.py               # Car physics and kinematics
-├── game.py              # Game logic and state management
-├── visualization.py     # Matplotlib visualization and rendering
-├── __init__.py          # Package initialization
-├── requirements.txt     # Python dependencies
-└── README.md           # This file
+├── run_game.py                   # Main game runner (manual & AI modes)
+├── train_ai.py                   # AI training script (new, continue, eval)
+├── car_ball_env.py               # Gymnasium environment
+├── game.py                       # Core game logic
+├── car.py                        # Car physics
+├── visualization.py              # Manual mode visualization
+├── models/                       # Trained AI models
+├── tensorboard_logs/             # Training logs
+└── requirements.txt              # Dependencies
 ```
 
-## Modular Architecture
+## 🚀 Installation
 
-The project is now structured with clear separation of concerns:
+1. **Clone and setup:**
+```bash
+git clone <your-repo>
+cd car_ball_game
+python -m venv venv
+source venv/bin/activate  # On Windows: venv\Scripts\activate
+pip install -r requirements.txt
+```
 
-- **`car.py`**: Contains the `Car` class with all physics and kinematics logic
-- **`game.py`**: Contains the `Game` class with game state, scoring, and collision detection
-- **`visualization.py`**: Contains the `Visualizer` class with all matplotlib rendering logic
-- **`main.py`**: Entry point that initializes and runs the game
+2. **Run the game:**
+```bash
+python run_game.py --mode manual
+```
 
-This modular structure makes the code:
-- **More maintainable**: Each file has a single responsibility
-- **Easier to extend**: New features can be added to specific modules
-- **Better organized**: Clear separation between physics, game logic, and visualization
-- **More testable**: Individual components can be tested in isolation
+## 🔧 Troubleshooting
 
-## Game Rules
+### AI Not Learning?
+1. **Check reward structure** - Use ball-focused rewards
+2. **Increase training time** - Try 500K+ timesteps
+3. **Monitor TensorBoard** - Look for learning curves
+4. **Check movement** - AI should be moving around
 
-1. **Objective**: Collect as many red balls as possible in 30 seconds
-2. **Scoring**: Each ball collected = +1 point
-3. **Ball Respawn**: Ball immediately respawns at new random location when collected
-4. **End Condition**: Game ends when timer reaches 0
-5. **Controls**: Use arrow keys to drive the car
+### TensorBoard Not Found?
+```bash
+source venv/bin/activate
+pip install tensorboard
+```
 
-## Future Enhancements
+### Model Not Found?
+```bash
+# Train a new model
+python train_ai.py --mode new --timesteps 50000
 
-This is Step 2 of a 3-step project:
-- ✅ **Step 1**: Manual car control with realistic physics
-- ✅ **Step 2**: Interactive game with ball collection (current)
-- 🔄 **Step 3**: AI agent training with Stable Baselines 3
+# Continue training existing model
+python train_ai.py --mode continue --timesteps 100000
+```
 
-## Technical Details
+## 📈 Training Tips
 
-- **Physics Engine**: Custom kinematics simulation
-- **Collision Detection**: Distance-based circle collision
-- **Animation**: matplotlib FuncAnimation for real-time updates
-- **Input Handling**: matplotlib keyboard event system
-- **Platform Support**: Cross-platform (Windows, macOS, Linux)
-- **Architecture**: Modular design with separated concerns
+1. **Use movement-required rewards** - Prevents AI from exploiting stationary behavior
+2. **Start with 50K timesteps** - Quick test to see if AI is learning
+3. **Continue training** - Use `--mode continue` to build on existing models
+4. **Monitor TensorBoard** - Watch for increasing rewards and movement
+5. **Be patient** - RL training takes time, but movement-required rewards help
+
+## 🎉 Success!
+
+When your AI is working well, you should see:
+- **Movement**: AI actively moving around the arena
+- **Positive Rewards**: Getting rewards from movement and distance
+- **Closest Distance**: Getting closer to balls (under 20 units is good)
+- **Ball Collection**: Eventually collecting balls consistently
+
+## 🚀 Quick Commands
+
+```bash
+# Play manually
+python run_game.py --mode manual
+
+# Watch AI play
+python run_game.py --mode ai --episodes 3
+
+# Train new AI
+python train_ai.py --mode new --timesteps 50000
+
+# Continue training
+python train_ai.py --mode continue --timesteps 100000
+
+# Evaluate AI
+python train_ai.py --mode eval --episodes 5
+
+# Monitor training
+tensorboard --logdir=./tensorboard_logs/ --port=6006
+```
+
+Happy training! 🚗⚽🤖

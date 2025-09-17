@@ -46,7 +46,7 @@ class Game:
         return distance < (self.car.car_radius + self.ball_radius)
     
     def update(self):
-        """Update game state for one frame"""
+        """Update game state for one frame (manual mode)"""
         # Start game on first frame
         if not self.game_started:
             self.game_started = True
@@ -64,6 +64,11 @@ class Game:
         # Update car physics
         self.car.update(self.dt, acceleration, steering)
         
+        # Update game state
+        self.update_game_state()
+    
+    def update_game_state(self):
+        """Update game state (ball collision, scoring, etc.) - used by both manual and AI modes"""
         # Check for collision with ball
         if not self.game_over and self.check_collision():
             self.score += 1

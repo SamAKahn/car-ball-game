@@ -8,6 +8,7 @@ class Car:
         self.y = 0.0
         self.theta = 0.0  # Heading angle in radians
         self.v = 0.0  # Velocity
+        self.omega = 0.0  # Angular velocity
         
         # Physics parameters
         self.max_speed = 20.0
@@ -23,8 +24,13 @@ class Car:
         self.wheelbase = 3.0
         self.car_radius = 1.5  # Approximate car radius for collision detection
     
-    def update(self, dt, acceleration_input=0, steering_input=0):
+    def update(self, dt, acceleration_input=0, steering_input=0, brake_input=0):
         """Update car physics for one time step"""
+        # Store inputs for reward calculation
+        self.acceleration_input = acceleration_input
+        self.steering_input = steering_input
+        self.brake_input = brake_input
+        
         # Apply acceleration/braking
         if acceleration_input > 0:
             # Gas pedal - accelerate forward or slow down reverse
@@ -62,13 +68,13 @@ class Car:
                     steering_angle = -steering_angle
                 
                 turning_radius = self.wheelbase / np.tan(abs(steering_angle))
-                omega = -(self.v / turning_radius) * np.sign(steering_angle)
+                self.omega = -(self.v / turning_radius) * np.sign(steering_angle)
                 
                 # Apply angular velocity
-                self.theta += omega * dt
+                self.theta += self.omega * dt
             else:
                 # No steering input
-                pass
+                self.omega = 0.0
         
         # Update position
         self.x += self.v * np.cos(self.theta) * dt
